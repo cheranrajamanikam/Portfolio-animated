@@ -1,8 +1,42 @@
+export type PageId = 'home' | 'education' | 'experience' | 'projects' | 'certifications';
+
+export interface NavPageMeta {
+  id: PageId;
+  label: string;
+  hash: string;
+  icon: 'home' | 'graduation' | 'briefcase' | 'layers' | 'award';
+  eyebrow: string;
+}
+
+export const NAV_PAGES: NavPageMeta[] = [
+  { id: 'home', label: 'Home', hash: '#home', icon: 'home', eyebrow: '~/home' },
+  { id: 'education', label: 'Education', hash: '#education', icon: 'graduation', eyebrow: '~/education' },
+  { id: 'experience', label: 'Experience', hash: '#experience', icon: 'briefcase', eyebrow: '~/experience' },
+  { id: 'projects', label: 'Projects', hash: '#projects', icon: 'layers', eyebrow: '~/projects' },
+  {
+    id: 'certifications',
+    label: 'Certifications & Awards',
+    hash: '#certifications',
+    icon: 'award',
+    eyebrow: '~/certifications',
+  },
+];
+
 export interface HeroChip {
   id: string;
   label: string;
   icon: 'brain' | 'code' | 'atom';
-  targetStop?: number;
+  targetPage: PageId;
+  targetProjectIndex?: number;
+}
+
+export interface HomeHighlight {
+  id: string;
+  value: string;
+  label: string;
+  sublabel: string;
+  accent: 'blue' | 'violet' | 'cyan' | 'emerald';
+  targetPage: PageId;
 }
 
 export interface ExperienceItem {
@@ -16,10 +50,11 @@ export interface ExperienceItem {
   displayRange: string;
   summary: string;
   highlights: string[];
+  stack: string[];
+  impactMetric?: string;
 }
 
 export interface ProjectItem {
-  stopIndex: number;
   slug: string;
   title: string;
   subtitle: string;
@@ -65,6 +100,13 @@ export interface AchievementHighlight {
   detail: string;
 }
 
+export interface CertificationItem {
+  name: string;
+  issuer: string;
+  date: string;
+  credentialUrl?: string;
+}
+
 export interface PhotoMoment {
   id: string;
   src: string;
@@ -89,6 +131,9 @@ export interface EducationItem {
   period: string;
   status: string;
   scoreOrStanding: string;
+  coursework?: string[];
+  honors?: string;
+  stream?: string;
 }
 
 export interface FreelanceInfo {
@@ -100,13 +145,8 @@ export interface FreelanceInfo {
   closingLines: string[];
 }
 
-export interface StopMeta {
-  index: number;
-  label: string;
-  shortLabel: string;
-  section: 'home' | 'projects' | 'research' | 'achievements' | 'stack' | 'freelance';
-  projectSlug?: string;
-}
+export const isTodoPlaceholder = (val?: string): boolean =>
+  Boolean(val && val.trim().startsWith('TODO'));
 
 /**
  * Computes human-readable duration between startDate and endDate ('present' = today).
@@ -178,9 +218,26 @@ export const PROFILE = {
     heroSentence: {
       prefix: 'I ',
       chips: [
-        { id: 'chip-systems', label: 'build intelligent systems', icon: 'brain', targetStop: 1 },
-        { id: 'chip-code', label: 'write code', icon: 'code', targetStop: 3 },
-        { id: 'chip-quantum', label: 'quantum + healthcare AI', icon: 'atom', targetStop: 8 },
+        {
+          id: 'chip-systems',
+          label: 'build intelligent systems',
+          icon: 'brain',
+          targetPage: 'projects',
+          targetProjectIndex: 0,
+        },
+        {
+          id: 'chip-code',
+          label: 'write code',
+          icon: 'code',
+          targetPage: 'projects',
+          targetProjectIndex: 2,
+        },
+        {
+          id: 'chip-quantum',
+          label: 'quantum + healthcare AI',
+          icon: 'atom',
+          targetPage: 'education',
+        },
       ] as HeroChip[],
       connectors: [', ', ', and occasionally chase ', ' ideas that nobody asked for.'],
     },
@@ -188,6 +245,41 @@ export const PROFILE = {
     careerGoal:
       "Become an AI Research Engineer and pursue a Master's abroad after completing my Bachelor's in 2028.",
   },
+
+  homeHighlights: [
+    {
+      id: 'hl-builds',
+      value: '7 Builds',
+      label: 'Shipped & Hackathon',
+      sublabel: 'AI anti-scam, voice ledgers & local RAG',
+      accent: 'blue',
+      targetPage: 'projects',
+    },
+    {
+      id: 'hl-research',
+      value: '3 Papers',
+      label: 'IEEE 2025 & Quantum ML',
+      sublabel: 'Breast cancer QSVM, MRI & biosensing',
+      accent: 'cyan',
+      targetPage: 'education',
+    },
+    {
+      id: 'hl-podium',
+      value: '4th / 774',
+      label: 'Quad AI Prompt Wars',
+      sublabel: '6th · Microsoft × Devnovata Nov 2026',
+      accent: 'violet',
+      targetPage: 'certifications',
+    },
+    {
+      id: 'hl-degree',
+      value: 'First Class Distinction',
+      label: 'B.E. AI & ML · VTU',
+      sublabel: 'The Oxford College of Engineering (2024–2028)',
+      accent: 'emerald',
+      targetPage: 'education',
+    },
+  ] as HomeHighlight[],
 
   freelance: {
     pageTitle: 'I’m open to freelancing services as well.',
@@ -236,6 +328,9 @@ export const PROFILE = {
         'Rule-based chatbot architecture',
         'AI Career Guidance System in Streamlit',
       ],
+      stack: ['Python', 'Streamlit', 'ML'],
+      // TODO: Replace with verified DecodeLabs impact metric
+      impactMetric: 'TODO: Add quantified DecodeLabs impact metric',
     },
     {
       id: 'syntecxhub',
@@ -253,6 +348,9 @@ export const PROFILE = {
         'Model evaluation & validation',
         'End-to-end ML pipelines: preprocessing, deployment, monitoring',
       ],
+      stack: ['Python', 'Classification', 'ML Pipelines'],
+      // TODO: Replace with verified SyntecxHub evaluation or pipeline metric
+      impactMetric: 'TODO: Add quantified SyntecxHub evaluation/pipeline metric',
     },
     {
       id: 'independent',
@@ -270,6 +368,9 @@ export const PROFILE = {
         'Production LLM & voice-first agentic AI apps',
         'Full-stack systems & developer tooling',
       ],
+      stack: ['LLMs', 'Healthcare AI', 'Agentic AI', 'Full-Stack'],
+      // TODO: Replace with featured independent milestone or user metric
+      impactMetric: 'TODO: Add featured independent milestone or adoption metric',
     },
   ] as ExperienceItem[],
 
@@ -283,6 +384,10 @@ export const PROFILE = {
       period: '2024 – 2028',
       status: 'third year',
       scoreOrStanding: 'First Class Distinction',
+      // TODO: Replace with key B.E. AI & ML coursework subjects
+      coursework: ['TODO: Add key B.E. AI & ML coursework'],
+      // TODO: Replace with exact CGPA or academic honors if desired
+      honors: 'TODO: Add CGPA or academic honors if desired',
     },
     {
       id: 'christ',
@@ -292,12 +397,13 @@ export const PROFILE = {
       period: '2022 – 2024',
       status: 'completed',
       scoreOrStanding: '82%',
+      // TODO: Replace with PUC stream / subjects (e.g. PCMC)
+      stream: 'TODO: Add PUC stream / subjects (e.g. PCMC)',
     },
   ] as EducationItem[],
 
   projects: [
     {
-      stopIndex: 1,
       slug: 'hangup',
       title: 'HangUp',
       subtitle: 'AI Anti-Scam Co-Pilot',
@@ -325,7 +431,6 @@ export const PROFILE = {
       coverVariant: 'hangup',
     },
     {
-      stopIndex: 2,
       slug: 'bolbahi',
       title: 'Bolbahi',
       subtitle: 'Voice-First Fieldwork Assistant',
@@ -347,7 +452,6 @@ export const PROFILE = {
       coverVariant: 'bolbahi',
     },
     {
-      stopIndex: 3,
       slug: 'researchmind',
       title: 'ResearchMind',
       subtitle: 'Local-First AI Research Workspace',
@@ -369,7 +473,6 @@ export const PROFILE = {
       coverVariant: 'researchmind',
     },
     {
-      stopIndex: 4,
       slug: 'motocompanion',
       title: 'MotoCompanion',
       subtitle: 'Riding and Safety Platform',
@@ -390,7 +493,6 @@ export const PROFILE = {
       coverVariant: 'motocompanion',
     },
     {
-      stopIndex: 5,
       slug: 'ai-study-planner',
       title: 'AI Study Planner',
       subtitle: 'Smart Exam Prep & Weak-Topic Coach',
@@ -410,7 +512,6 @@ export const PROFILE = {
       coverVariant: 'studyplanner',
     },
     {
-      stopIndex: 6,
       slug: 'precedent',
       title: 'Precedent',
       subtitle: 'Pharma CAPA AI Agent',
@@ -429,7 +530,6 @@ export const PROFILE = {
       coverVariant: 'precedent',
     },
     {
-      stopIndex: 7,
       slug: 'kaam-ka-hisaab',
       title: 'Kaam Ka Hisaab',
       subtitle: 'Voice-First Wage & Work Companion',
@@ -525,10 +625,28 @@ export const PROFILE = {
       'Collaborative AI hackathons',
     ],
     certifications: [
-      { name: 'AI Fundamentals', issuer: 'IBM SkillsBuild', date: 'May 2026' },
-      { name: 'Lifelong Professional Skills', issuer: 'IBM SkillsBuild', date: 'May 2026' },
-      { name: 'AWS Solutions Architecture Job Simulation', issuer: 'Forage', date: 'Dec 2024' },
-    ],
+      {
+        name: 'AI Fundamentals',
+        issuer: 'IBM SkillsBuild',
+        date: 'May 2026',
+        // TODO: Add IBM SkillsBuild verification URL
+        credentialUrl: 'TODO: Add verification URL',
+      },
+      {
+        name: 'Lifelong Professional Skills',
+        issuer: 'IBM SkillsBuild',
+        date: 'May 2026',
+        // TODO: Add IBM SkillsBuild verification URL
+        credentialUrl: 'TODO: Add verification URL',
+      },
+      {
+        name: 'AWS Solutions Architecture Job Simulation',
+        issuer: 'Forage',
+        date: 'Dec 2024',
+        // TODO: Add Forage verification URL
+        credentialUrl: 'TODO: Add verification URL',
+      },
+    ] as CertificationItem[],
     languages: ['English', 'Hindi'],
     photos: [
       {
@@ -644,20 +762,3 @@ export const PROFILE = {
     },
   ] as SkillGroup[],
 };
-
-export const PORTFOLIO_STOPS: StopMeta[] = [
-  { index: 0, label: 'Home', shortLabel: '00', section: 'home' },
-  ...PROFILE.projects.map((p) => ({
-    index: p.stopIndex,
-    label: p.title,
-    shortLabel: String(p.stopIndex).padStart(2, '0'),
-    section: 'projects' as const,
-    projectSlug: p.slug,
-  })),
-  { index: 8, label: 'Research', shortLabel: '08', section: 'research' },
-  { index: 9, label: 'Achievements & Moments', shortLabel: '09', section: 'achievements' },
-  { index: 10, label: 'Education, About & Stack', shortLabel: '10', section: 'stack' },
-  { index: 11, label: 'Freelancing Services', shortLabel: '11', section: 'freelance' },
-];
-
-export const TOTAL_STOPS = PORTFOLIO_STOPS.length;

@@ -13,19 +13,21 @@ import gsap from 'gsap';
  */
 export const MASCOT_CONFIG = {
   // Sizing & responsive bounds
-  widgetSizeCss: 'clamp(82px, 11vw, 138px)',
+  widgetSizeCss: 'clamp(82px, 8vw, 120px)',
   dprCap: 2,
   coreRadius: 1.0,
   shellRadius: 1.35,
 
-  // Colors & materials (crystal-clear glass shell + deep vibrant royal-blue core)
-  coreColor: '#1e40ff',
-  coreEmissive: '#1d39f2',
-  coreEmissiveIntensity: 0.58,
-  shellRoughness: 0.04,
-  shellOpacity: 0.04,
+  // Colors & materials (vivid electric cobalt-blue core + crystal-clear Fresnel glass shell)
+  coreColor: '#254eff',
+  coreEmissive: '#1e40ff',
+  coreEmissiveIntensity: 0.96,
+  innerGlowColor: '#60a5fa',
+  innerGlowOpacity: 0.42,
+  shellRoughness: 0.03,
+  shellOpacity: 0.05,
   fresnelColor: '#ffffff',
-  fresnelIntensity: 1.35,
+  fresnelIntensity: 1.55,
   faceColor: '#ffffff',
   ringColor: '#ffffff',
 
@@ -125,7 +127,7 @@ export const Mascot3D = forwardRef<MascotHandle, Mascot3DProps>(function Mascot3
     renderer.setClearColor(0x000000, 0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MASCOT_CONFIG.dprCap));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
+    renderer.toneMappingExposure = 1.42;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -143,16 +145,16 @@ export const Mascot3D = forwardRef<MascotHandle, Mascot3DProps>(function Mascot3
     scene.environment = envRT.texture;
     roomEnv.dispose();
 
-    // Lighting: bright upper-right key + cool rim so core pops like crystal cobalt
-    const ambient = new THREE.AmbientLight('#4f6fff', 0.55);
-    const keyLight = new THREE.DirectionalLight('#ffffff', 2.8);
-    keyLight.position.set(2.8, 3.6, 4.2);
-    const frontFill = new THREE.PointLight('#60a5fa', 2.2, 12);
-    frontFill.position.set(0.9, 1.1, 3.8);
-    const rimLight = new THREE.PointLight('#38bdf8', 4.5, 14);
-    rimLight.position.set(-3.2, -1.6, 1.5);
-    const bottomRim = new THREE.PointLight('#2563eb', 3.0, 10);
-    bottomRim.position.set(1.8, -2.8, 1.5);
+    // Lighting: bright upper-right key + front fill + high-presence cyan/blue rim lights
+    const ambient = new THREE.AmbientLight('#60a5fa', 0.85);
+    const keyLight = new THREE.DirectionalLight('#ffffff', 3.6);
+    keyLight.position.set(2.8, 3.6, 4.4);
+    const frontFill = new THREE.PointLight('#7dd3fc', 3.2, 12);
+    frontFill.position.set(0.8, 1.0, 4.0);
+    const rimLight = new THREE.PointLight('#38bdf8', 6.4, 14);
+    rimLight.position.set(-3.2, -1.2, 1.8);
+    const bottomRim = new THREE.PointLight('#3b82ff', 4.2, 10);
+    bottomRim.position.set(1.8, -2.6, 1.8);
     scene.add(ambient, keyLight, frontFill, rimLight, bottomRim);
 
     // Track disposables cleanly
@@ -185,15 +187,52 @@ export const Mascot3D = forwardRef<MascotHandle, Mascot3DProps>(function Mascot3
         color: MASCOT_CONFIG.coreColor,
         emissive: MASCOT_CONFIG.coreEmissive,
         emissiveIntensity: MASCOT_CONFIG.coreEmissiveIntensity,
-        roughness: 0.16,
+        roughness: 0.11,
         metalness: 0.04,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.06,
-        envMapIntensity: 0.35,
+        clearcoatRoughness: 0.05,
+        envMapIntensity: 0.22,
       })
     );
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     coreGroup.add(coreMesh);
+
+    // Subtle inner cyan-blue additive Fresnel aura shell (valid ShaderMaterial, zero shader warnings)
+    const innerGlowGeo = trackGeo(new THREE.SphereGeometry(MASCOT_CONFIG.coreRadius * 1.04, 36, 36));
+    const innerGlowMat = trackMat(
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uColor: { value: new THREE.Color(MASCOT_CONFIG.innerGlowColor) },
+          uOpacity: { value: MASCOT_CONFIG.innerGlowOpacity },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormalView = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          uniform float uOpacity;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            float ndotv = clamp(abs(dot(normalize(vNormalView), normalize(vViewDir))), 0.0, 1.0);
+            float rim = pow(1.0 - ndotv, 2.2);
+            gl_FragColor = vec4(uColor, rim * uOpacity);
+          }
+        `,
+      })
+    );
+    const innerGlowMesh = new THREE.Mesh(innerGlowGeo, innerGlowMat);
+    coreGroup.add(innerGlowMesh);
 
     // 2. Face attached to front (+Z) of core (pure crisp glowing white)
     const faceGroup = new THREE.Group();
@@ -275,49 +314,46 @@ export const Mascot3D = forwardRef<MascotHandle, Mascot3DProps>(function Mascot3
     const ring2 = makeDoubleRing(MASCOT_CONFIG.ring2Radius, MASCOT_CONFIG.ring2TiltDeg);
     ringsContainer.add(ring1.pivot, ring2.pivot);
 
-    // 4. Outer glass shell (1.35x inner core) — crystal clear center with crisp luminous white Fresnel rim
+    // 4. Outer glass shell (1.35x inner core) — 100% crystal-clear center + razor-sharp pure white Fresnel rim
     const shellGroup = new THREE.Group();
     dragGroup.add(shellGroup);
 
     const shellGeo = trackGeo(new THREE.SphereGeometry(MASCOT_CONFIG.shellRadius, 48, 48));
     const shellMat = trackMat(
-      new THREE.MeshPhysicalMaterial({
-        color: '#ffffff',
-        roughness: MASCOT_CONFIG.shellRoughness,
-        metalness: 0.0,
+      new THREE.ShaderMaterial({
         transparent: true,
-        opacity: MASCOT_CONFIG.shellOpacity,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.03,
-        envMapIntensity: 0.65,
         depthWrite: false,
+        uniforms: {
+          uRimColor: { value: new THREE.Color(MASCOT_CONFIG.fresnelColor) },
+          uRimIntensity: { value: MASCOT_CONFIG.fresnelIntensity },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormalView = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uRimColor;
+          uniform float uRimIntensity;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            vec3 n = normalize(vNormalView);
+            vec3 v = normalize(vViewDir);
+            float ndotv = clamp(abs(dot(n, v)), 0.0, 1.0);
+            float rimSharp = pow(1.0 - ndotv, 3.6);
+            float bottomReflect = pow(1.0 - ndotv, 2.2) * clamp(-n.y * 0.5 + 0.5, 0.0, 1.0) * 0.45;
+            float alpha = clamp(rimSharp * uRimIntensity + bottomReflect, 0.0, 0.96);
+            gl_FragColor = vec4(uRimColor, alpha);
+          }
+        `,
       })
     );
-
-    // Sharp pure-white Fresnel rim glow so glass bubble matches reference cleanly without hazing the core
-    shellMat.onBeforeCompile = (shader) => {
-      shader.uniforms.uRimCol = { value: new THREE.Color(MASCOT_CONFIG.fresnelColor) };
-      shader.uniforms.uRimAmt = { value: MASCOT_CONFIG.fresnelIntensity };
-      shader.fragmentShader =
-        `
-        uniform vec3 uRimCol;
-        uniform float uRimAmt;
-        ` + shader.fragmentShader;
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <dithering_fragment>',
-        `
-        vec3 vDir = normalize(vViewPosition);
-        float ndotv = clamp(abs(dot(normalize(vNormal), vDir)), 0.0, 1.0);
-        float rimSharp = pow(1.0 - ndotv, 3.4);
-        float rimSoft = pow(1.0 - ndotv, 1.8) * 0.22;
-        float rimTotal = clamp(rimSharp * uRimAmt + rimSoft, 0.0, 1.0);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uRimCol, 0.85) + uRimCol * rimSharp * 0.75;
-        gl_FragColor.a = clamp(0.02 + rimTotal * 0.92, 0.0, 0.98);
-        #include <dithering_fragment>
-        `
-      );
-    };
-    shellMat.customProgramCacheKey = () => 'mascot-crystal-fresnel-v2';
 
     const shellMesh = new THREE.Mesh(shellGeo, shellMat);
     shellGroup.add(shellMesh);
@@ -327,7 +363,7 @@ export const Mascot3D = forwardRef<MascotHandle, Mascot3DProps>(function Mascot3
       new THREE.MeshBasicMaterial({
         color: '#ffffff',
         transparent: true,
-        opacity: 0.96,
+        opacity: 1.0,
         depthWrite: false,
       })
     );
@@ -654,16 +690,32 @@ export const Mascot3D = forwardRef<MascotHandle, Mascot3DProps>(function Mascot3
 
   return (
     <div
-      ref={containerRef}
-      role="img"
-      aria-label="Interactive 3D mascot companion (drag to rotate)"
-      title="Drag to rotate"
+      className={`relative pointer-events-auto cursor-grab active:cursor-grabbing select-none ${className}`}
       style={{
         width: MASCOT_CONFIG.widgetSizeCss,
         height: MASCOT_CONFIG.widgetSizeCss,
-        filter: 'drop-shadow(0 0 22px rgba(59, 130, 255, 0.55))',
       }}
-      className={`pointer-events-auto cursor-grab active:cursor-grabbing select-none ${className}`}
-    />
+    >
+      {/* Soft outer bloom halo behind the mascot */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-2 rounded-full blur-xl opacity-85"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(56,189,248,0.34) 0%, rgba(59,130,255,0.22) 45%, transparent 72%)',
+        }}
+      />
+      <div
+        ref={containerRef}
+        role="img"
+        aria-label="Interactive 3D mascot companion (drag to rotate)"
+        title="Drag to rotate"
+        className="relative h-full w-full"
+        style={{
+          filter:
+            'drop-shadow(0 0 14px rgba(56, 189, 248, 0.55)) drop-shadow(0 0 30px rgba(59, 130, 255, 0.45))',
+        }}
+      />
+    </div>
   );
 });

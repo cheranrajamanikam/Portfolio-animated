@@ -22,7 +22,9 @@ export function MagneticCursor() {
     const onMove = (e: PointerEvent) => {
       targetX = e.clientX;
       targetY = e.clientY;
-      const el = (e.target as HTMLElement | null)?.closest('a, button, [role="slider"], [data-magnetic]');
+      const el = (e.target as HTMLElement | null)?.closest(
+        'a, button, [data-magnetic], [aria-controls="site-nav-menu"]'
+      );
       hovered = Boolean(el);
       if (el && el instanceof HTMLElement) {
         const rect = el.getBoundingClientRect();

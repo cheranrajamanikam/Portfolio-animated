@@ -3,13 +3,18 @@ import { PROFILE } from '../data/profile';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 
 export function Preloader() {
+  const introPhase = usePortfolioStore((s) => s.introPhase);
   const preloadProgress = usePortfolioStore((s) => s.preloadProgress);
   const setPreloadProgress = usePortfolioStore((s) => s.setPreloadProgress);
   const setIntroPhase = usePortfolioStore((s) => s.setIntroPhase);
   const reducedMotion = usePortfolioStore((s) => s.reducedMotion);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(() => introPhase === 'done');
 
   useEffect(() => {
+    if (usePortfolioStore.getState().introPhase === 'done') {
+      setHidden(true);
+      return;
+    }
     let raf = 0;
     let progress = 0;
     const step = () => {
@@ -20,7 +25,9 @@ export function Preloader() {
       } else {
         setTimeout(() => {
           setHidden(true);
-          setIntroPhase(reducedMotion ? 'done' : 'orbiting');
+          if (usePortfolioStore.getState().introPhase === 'loading') {
+            setIntroPhase(reducedMotion ? 'done' : 'orbiting');
+          }
         }, 220);
       }
     };
@@ -28,7 +35,7 @@ export function Preloader() {
     return () => cancelAnimationFrame(raf);
   }, [reducedMotion, setIntroPhase, setPreloadProgress]);
 
-  if (hidden) return null;
+  if (hidden || introPhase === 'done') return null;
 
   return (
     <div

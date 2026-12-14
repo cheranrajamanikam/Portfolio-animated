@@ -1,11 +1,22 @@
 import { create } from 'zustand';
-import { TOTAL_STOPS } from '../data/profile';
+import { NAV_PAGES, PageId, PROFILE } from '../data/profile';
 
 export type IntroPhase = 'loading' | 'orbiting' | 'booting' | 'entering' | 'done';
 
+export function parseHashToPage(hash: string): PageId | null {
+  const clean = hash.replace(/^#\/?/, '').trim().toLowerCase();
+  const match = NAV_PAGES.find((p) => p.id === clean);
+  return match ? match.id : null;
+}
+
+const initialHashPage =
+  typeof window !== 'undefined' ? parseHashToPage(window.location.hash) : null;
+
 interface PortfolioState {
-  currentStop: number;
-  fractionalStop: number;
+  activePage: PageId;
+  activeProjectIndex: number;
+  navMenuOpen: boolean;
+  freelanceModalOpen: boolean;
   introPhase: IntroPhase;
   preloadProgress: number;
   activeProjectSlug: string | null;
@@ -19,9 +30,13 @@ interface PortfolioState {
   isMobile: boolean;
   isTabHidden: boolean;
 
-  setCurrentStop: (stop: number) => void;
-  setFractionalStop: (value: number) => void;
-  stepStop: (delta: number) => void;
+  setActivePage: (page: PageId, updateHash?: boolean) => void;
+  stepPage: (delta: number) => void;
+  setActiveProjectIndex: (index: number) => void;
+  stepProject: (delta: number) => void;
+  setNavMenuOpen: (open: boolean) => void;
+  toggleNavMenu: () => void;
+  setFreelanceModalOpen: (open: boolean) => void;
   setIntroPhase: (phase: IntroPhase) => void;
   skipIntro: () => void;
   setPreloadProgress: (progress: number) => void;
@@ -37,13 +52,16 @@ interface PortfolioState {
   setIsTabHidden: (hidden: boolean) => void;
 }
 
-const clampStop = (val: number) => Math.max(0, Math.min(TOTAL_STOPS - 1, val));
+const clampProject = (idx: number) =>
+  Math.max(0, Math.min(PROFILE.projects.length - 1, idx));
 
-export const usePortfolioStore = create<PortfolioState>((set) => ({
-  currentStop: 0,
-  fractionalStop: 0,
-  introPhase: 'loading',
-  preloadProgress: 0,
+export const usePortfolioStore = create<PortfolioState>((set, get) => ({
+  activePage: initialHashPage ?? 'home',
+  activeProjectIndex: 0,
+  navMenuOpen: false,
+  freelanceModalOpen: false,
+  introPhase: initialHashPage ? 'done' : 'loading',
+  preloadProgress: initialHashPage ? 100 : 0,
   activeProjectSlug: null,
   expandedExperienceId: null,
   contactMenuOpen: false,
@@ -55,22 +73,35 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   isMobile: false,
   isTabHidden: false,
 
-  setCurrentStop: (stop) => {
-    const clamped = clampStop(Math.round(stop));
-    set({ currentStop: clamped, fractionalStop: clamped });
+  setActivePage: (page, updateHash = true) => {
+    set({ activePage: page, navMenuOpen: false });
+    if (updateHash && typeof window !== 'undefined') {
+      const targetHash = `#${page}`;
+      if (window.location.hash !== targetHash) {
+        window.history.replaceState(null, '', targetHash);
+      }
+    }
   },
-  setFractionalStop: (value) => {
-    const clamped = clampStop(value);
-    set({
-      fractionalStop: clamped,
-      currentStop: clampStop(Math.round(clamped)),
-    });
+
+  stepPage: (delta) => {
+    const currentIdx = NAV_PAGES.findIndex((p) => p.id === get().activePage);
+    const safeIdx = currentIdx === -1 ? 0 : currentIdx;
+    const nextIdx = Math.max(0, Math.min(NAV_PAGES.length - 1, safeIdx + delta));
+    const nextPage = NAV_PAGES[nextIdx]?.id ?? 'home';
+    get().setActivePage(nextPage);
   },
-  stepStop: (delta) =>
-    set((state) => {
-      const next = clampStop(state.currentStop + delta);
-      return { currentStop: next, fractionalStop: next };
-    }),
+
+  setActiveProjectIndex: (index) =>
+    set({ activeProjectIndex: clampProject(Math.round(index)) }),
+
+  stepProject: (delta) =>
+    set((state) => ({
+      activeProjectIndex: clampProject(state.activeProjectIndex + delta),
+    })),
+
+  setNavMenuOpen: (navMenuOpen) => set({ navMenuOpen }),
+  toggleNavMenu: () => set((state) => ({ navMenuOpen: !state.navMenuOpen })),
+  setFreelanceModalOpen: (freelanceModalOpen) => set({ freelanceModalOpen }),
   setIntroPhase: (introPhase) => set({ introPhase }),
   skipIntro: () => set({ introPhase: 'done' }),
   setPreloadProgress: (preloadProgress) => set({ preloadProgress }),

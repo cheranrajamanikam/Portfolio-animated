@@ -40,9 +40,9 @@ export function ProjectDetail() {
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-white/10 bg-black/35">
           <div>
             <div className="font-mono text-[11px] text-[#22d3ee] mb-1">
-              {String(project.stopIndex).padStart(2, '0')} · {project.tag}
+              {project.category === 'shipped' ? '~/shipped' : '~/hackathon'} · {project.tag}
             </div>
-            <h2 className="text-xl sm:text-2xl font-semibold text-white">
+            <h2 className="font-display text-xl sm:text-2xl font-semibold text-white">
               {project.title}{' '}
               <span className="text-zinc-400 font-normal text-base">— {project.subtitle}</span>
             </h2>

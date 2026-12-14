@@ -228,6 +228,13 @@ interface ProjectCardProps {
 export function ProjectCard({ project, offset, isActive, onSelect, onFocus }: ProjectCardProps) {
   const [sheen, setSheen] = useState({ x: 50, y: 50, rx: 0, ry: 0 });
   const [shotIndex, setShotIndex] = useState(0);
+  const [vw, setVw] = useState(() => (typeof window !== 'undefined' ? window.innerWidth : 1440));
+
+  useEffect(() => {
+    const onResize = () => setVw(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const hasShots = Boolean(project.screenshots && project.screenshots.length > 0);
 
@@ -242,9 +249,11 @@ export function ProjectCard({ project, offset, isActive, onSelect, onFocus }: Pr
   const absOffset = Math.abs(offset);
   if (absOffset > 3.2) return null;
 
-  const isNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
-  const translateX = offset * (isNarrow ? 275 : 330);
-  const translateZ = -absOffset * (isNarrow ? 130 : 170);
+  const isNarrow = vw < 640;
+  const isTablet = vw >= 640 && vw < 1024;
+  const stepX = isNarrow ? 275 : isTablet ? 370 : Math.min(480, Math.round(vw * 0.31));
+  const translateX = offset * stepX;
+  const translateZ = -absOffset * (isNarrow ? 130 : 185);
   const rotateY = Math.max(-38, Math.min(38, -offset * 22));
   const scale = isActive ? 1 : Math.max(0.68, 1 - absOffset * 0.14);
   const opacity = Math.max(0, 1 - absOffset * 0.28);
@@ -272,7 +281,7 @@ export function ProjectCard({ project, offset, isActive, onSelect, onFocus }: Pr
         zIndex: Math.round(20 - absOffset * 4),
         transition: 'transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, filter 420ms ease',
       }}
-      className="absolute left-1/2 top-1/2 -ml-[min(43vw,170px)] sm:-ml-[240px] -mt-[140px] sm:-mt-[175px] w-[86vw] max-w-[340px] sm:max-w-none sm:w-[480px] select-none"
+      className="absolute left-1/2 top-1/2 -ml-[min(43vw,170px)] sm:-ml-[250px] lg:-ml-[min(23vw,320px)] -mt-[140px] sm:-mt-[185px] lg:-mt-[215px] w-[86vw] max-w-[340px] sm:max-w-none sm:w-[500px] lg:w-[min(46vw,640px)] select-none"
     >
       <div
         role="button"
@@ -292,7 +301,7 @@ export function ProjectCard({ project, offset, isActive, onSelect, onFocus }: Pr
           transform: isActive ? `perspective(900px) rotateX(${sheen.rx}deg) rotateY(${sheen.ry}deg)` : undefined,
           transition: 'transform 220ms ease-out',
         }}
-        className={`relative h-[220px] sm:h-[290px] w-full rounded-[22px] overflow-hidden cursor-pointer border ${
+        className={`relative h-[220px] sm:h-[310px] lg:h-[380px] w-full rounded-[24px] overflow-hidden cursor-pointer border ${
           isActive
             ? 'border-white/25 shadow-[0_28px_80px_rgba(0,0,0,0.85),0_0_40px_rgba(59,130,255,0.16)]'
             : 'border-white/10 shadow-2xl'
